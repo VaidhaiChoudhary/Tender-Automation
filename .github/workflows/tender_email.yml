@@ -2,8 +2,7 @@ name: Daily Tender Email
 
 on:
   schedule:
-    - cron: "30 12 * * *" # 12:30 PM UTC = 6:00 PM IST testing
-    #- cron: '30 3 * * *' # every day at 3:30 AM UTC that is 9 AM IST
+    - cron: '30 3 * * *' # every day at 3:30 AM UTC, that is 9 AM IST
   workflow_dispatch:  # allows manual run
 
 jobs:
