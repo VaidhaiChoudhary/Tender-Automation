@@ -249,7 +249,13 @@ def build_email_content(new_tenders):
             relevant_for_email.append(t)
 
     if relevant_for_email:
-        opening_line = "Please find below the list of new tenders published by IITs and IIMs.<br><br>"
+        #opening_line = "Please find below the list of new tenders published by IITs and IIMs.<br><br>"
+        opening_line = (
+            "Please find below the list of new relevant tenders published by IITs and IIMs on <a href='https://eprocure.gov.in/eprocure/app'>Government eProcurement Portal</a>.<br><br>"
+            "<strong>Note:</strong> If clicking the 'View Tender' link shows <em>'Session Expired'</em>, "
+            "first restart the session, then copy and paste the tender link into a new browser tab.<br><br>"
+        )
+
         table_html = """
         <table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse;">
             <tr style="background-color:#f2f2f2;">
@@ -279,7 +285,11 @@ def build_email_content(new_tenders):
         table_html += "</table>"
         body = opening_line + table_html
     else:
-        body = "No relevant new tenders found today.<br><br>"
+        #body = "No relevant new tenders found today.<br><br>"
+        body = (
+            "There are no new relevant tenders published today from IITs and IIMs on <a href='https://eprocure.gov.in/eprocure/app'>Government eProcurement Portal</a>.<br><br>"
+        )
+
     body += "<br>Regards,<br>Tender Monitoring System"
     msg.attach(MIMEText(body, "html"))
     return msg, relevant_for_email

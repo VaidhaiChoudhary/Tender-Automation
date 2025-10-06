@@ -1,8 +1,8 @@
-name: Daily Tender Email
+name: Tender Email
 
 on:
   schedule:
-    - cron: '30 3 * * *' # every day at 3:30 AM UTC, that is 9 AM IST
+    - cron: '30 3 * * 1,5' # 3:30 AM UTC = 9:00 AM IST, only Monday (1) and Friday (5)
   workflow_dispatch:  # allows manual run
 
 jobs:
