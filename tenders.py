@@ -234,10 +234,104 @@ def ai_filter_tender(title):
         print("Groq filter error:", e)
         return True
 
+# # ---------- Email builder ----------
+# def build_email_content(new_tenders):
+#     today = datetime.today().strftime("%d-%b-%Y")
+#     subject = f"Tender Update - IITs & IIMs | {today}"
+#     msg = MIMEMultipart("alternative")
+#     msg["Subject"] = subject
+#     msg["From"] = f"Tender Bot <{SENDER_EMAIL}>"
+#     msg["To"] = ", ".join(RECIPIENT_EMAILS)
+
+#     relevant_for_email = []
+#     for t in new_tenders:
+#         if is_relevant_tender(t[5]) and ai_filter_tender(t[5]):
+#             relevant_for_email.append(t)
+
+#     if relevant_for_email:
+#         #opening_line = "Please find below the list of new tenders published by IITs and IIMs.<br><br>"
+#         opening_line = (
+#             "Please find below the list of new relevant tenders published by IITs and IIMs on <a href='https://eprocure.gov.in/eprocure/app'>Government eProcurement Portal</a>.<br><br>"
+#             "<strong>Note:</strong> If clicking the 'View Tender' link shows <em>'Session Expired'</em>, "
+#             "first restart the session, then copy and paste the tender link into a new browser tab.<br><br>"
+#         )
+
+#         table_html = """
+#         <table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse;">
+#             <tr style="background-color:#f2f2f2;">
+#                 <th>S.No</th>
+#                 <th>Organisation</th>
+#                 <th>Title and Ref.No./Tender ID</th>
+#                 <th>Published Date</th>
+#                 <th>Closing Date</th>
+#                 <th>Opening Date</th>
+#                 <th>Organisation Chain</th>
+#                 <th>Link</th>
+#             </tr>
+#         """
+#         for i, tender in enumerate(relevant_for_email, start=1):
+#             table_html += f"""
+#             <tr>
+#                 <td>{i}</td>
+#                 <td>{tender[1]}</td>
+#                 <td>{tender[5]}</td>
+#                 <td>{tender[2]}</td>
+#                 <td>{tender[3]}</td>
+#                 <td>{tender[4]}</td>
+#                 <td>{tender[7]}</td>
+#                 <td><a href="{tender[6]}">View Tender</a></td>
+#             </tr>
+#             """
+#         table_html += "</table>"
+#         body = opening_line + table_html
+#     else:
+#         #body = "No relevant new tenders found today.<br><br>"
+#         body = (
+#             "There are no new relevant tenders published today from IITs and IIMs on <a href='https://eprocure.gov.in/eprocure/app'>Government eProcurement Portal</a>.<br><br>"
+#         )
+
+#     body += "<br>Regards,<br>Tender Monitoring System"
+#     msg.attach(MIMEText(body, "html"))
+#     return msg, relevant_for_email
+
+## To improve the email content by auto-detecting date range from sheet
 # ---------- Email builder ----------
-def build_email_content(new_tenders):
-    today = datetime.today().strftime("%d-%b-%Y")
-    subject = f"Tender Update - IITs & IIMs | {today}"
+def build_email_content(new_tenders, worksheet):
+    from datetime import datetime
+
+    # --- Auto-detect date range from sheet ---
+    try:
+        records = worksheet.get_all_records()
+        if records:
+            # get all inserted_at values
+            inserted_dates = [
+                r.get("inserted_at") or r.get("Inserted_At") or r.get("Date Inserted")
+                for r in records
+                if r.get("inserted_at") or r.get("Inserted_At") or r.get("Date Inserted")
+            ]
+            parsed_dates = []
+            for d in inserted_dates:
+                if not d:
+                    continue
+                try:
+                    parsed_dates.append(datetime.strptime(d.split(" ")[0], "%Y-%m-%d"))
+                except:
+                    try:
+                        parsed_dates.append(datetime.strptime(d, "%d-%b-%Y"))
+                    except:
+                        pass
+            last_insert_date = max(parsed_dates) if parsed_dates else datetime.today()
+        else:
+            last_insert_date = datetime.today()
+    except Exception as e:
+        print(" Error reading inserted_at:", e)
+        last_insert_date = datetime.today()
+
+    today = datetime.today()
+    date_range = f"{last_insert_date.strftime('%d-%b-%Y')} to {today.strftime('%d-%b-%Y')}"
+
+    # --- Build mail content ---
+    subject = f"Tender Update - IITs & IIMs | {today.strftime('%d-%b-%Y')}"
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
     msg["From"] = f"Tender Bot <{SENDER_EMAIL}>"
@@ -249,9 +343,10 @@ def build_email_content(new_tenders):
             relevant_for_email.append(t)
 
     if relevant_for_email:
-        #opening_line = "Please find below the list of new tenders published by IITs and IIMs.<br><br>"
         opening_line = (
-            "Please find below the list of new relevant tenders published by IITs and IIMs on <a href='https://eprocure.gov.in/eprocure/app'>Government eProcurement Portal</a>.<br><br>"
+            f"Please find below the list of new relevant tenders published by IITs and IIMs "
+            f"between <strong>{date_range}</strong> on the "
+            f"<a href='https://eprocure.gov.in/eprocure/app'>Government eProcurement Portal</a>.<br><br>"
             "<strong>Note:</strong> If clicking the 'View Tender' link shows <em>'Session Expired'</em>, "
             "first restart the session, then copy and paste the tender link into a new browser tab.<br><br>"
         )
@@ -285,14 +380,16 @@ def build_email_content(new_tenders):
         table_html += "</table>"
         body = opening_line + table_html
     else:
-        #body = "No relevant new tenders found today.<br><br>"
         body = (
-            "There are no new relevant tenders published today from IITs and IIMs on <a href='https://eprocure.gov.in/eprocure/app'>Government eProcurement Portal</a>.<br><br>"
+            f"There are no new relevant tenders published between <strong>{date_range}</strong> "
+            f"from IITs and IIMs on the "
+            f"<a href='https://eprocure.gov.in/eprocure/app'>Government eProcurement Portal</a>.<br><br>"
         )
 
     body += "<br>Regards,<br>Tender Monitoring System"
     msg.attach(MIMEText(body, "html"))
     return msg, relevant_for_email
+
 
 # ---------- Email sender ----------
 def send_email(msg):
@@ -397,7 +494,9 @@ def main():
     print(f"Total new tenders inserted into DB: {total_inserted_db}")
     print("\nAI check in progress...\n")
 
-    msg, relevant_for_email = build_email_content(new_tenders_current_run_all)
+    # msg, relevant_for_email = build_email_content(new_tenders_current_run_all)
+    msg, relevant_for_email = build_email_content(new_tenders_current_run_all, worksheet)
+
     success, err = send_email(msg)
     if success:
         print(f"Total tenders sent on mail: {len(relevant_for_email)}")
